@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hollow Wood</title>
+<style>
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d1218;color:#d8d0bd;font-family:Georgia,"Times New Roman",serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .muted{color:#8d8474;font-size:13px}
+  .card{background:rgba(10,9,12,.85);border:1px solid #4a3d31;border-radius:4px;padding:12px 14px}
+  #hud{position:fixed;left:14px;top:14px;width:280px}
+  #hName{font-size:18px;color:#efe6cf}
+  .bar{height:10px;background:#2a1414;border:1px solid #4a2a2a;margin:8px 0 4px}
+  #hHp{height:100%;width:100%;background:#8c2a2a;transition:width .2s}
+  #log{position:fixed;left:14px;bottom:14px;width:460px;font-size:14px;line-height:1.35}
+  #log div{margin-top:3px}
+  .ok{color:#b9d7a0}.bad{color:#e08a7a}.crit{color:#ffd76a;font-weight:bold}.fumble{color:#ff5a5a;font-weight:bold}.spooky{color:#9fb6d6;font-style:italic}
+  #hint{position:fixed;right:14px;bottom:14px;max-width:380px;text-align:right;line-height:1.5}
+  #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(150,0,0,.9))}
+  #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.7))}
+  #prompt{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);font-size:18px;color:#f0e4c4;text-shadow:0 2px 8px #000;z-index:4;white-space:nowrap}
+  .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:10}
+  .box{background:#0e0d11;border:1px solid #6a5a46;border-radius:4px;padding:22px 26px;width:90%;max-width:580px;box-shadow:0 0 40px #000}
+  .box h2{margin:0 0 10px;font-weight:normal;color:#f0e4c4;letter-spacing:.04em}
+  .box p{white-space:pre-wrap;line-height:1.5;margin:0 0 16px}
+  button{display:block;width:100%;margin:6px 0;padding:9px 12px;background:#1c1714;color:#eadfc6;border:1px solid #6a5a46;font:inherit;text-align:left;cursor:pointer}
+  button:hover{background:#2e241d;border-color:#c09a5a}
+  #create{position:fixed;left:0;top:0;bottom:0;width:440px;box-sizing:border-box;padding:20px;overflow:auto;background:rgba(8,8,10,.93);border-right:1px solid #4a3d31;z-index:5}
+  #create h1{margin:0 0 4px;font-weight:normal;letter-spacing:.12em;color:#f0e4c4}
+  #create label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+  input,select{background:#15121a;color:#eadfc6;border:1px solid #4a3d31;padding:5px 7px;font:inherit}
+  button:disabled{opacity:.45;cursor:wait}
+  .credit{font-size:12px;margin-top:14px;line-height:1.4}
+  .statrow{display:flex;align-items:center;gap:8px;margin:5px 0}
+  .statrow .lab{width:120px}
+  .statrow .n{width:30px;text-align:center}
+  .statrow button{display:inline-block;width:auto;margin:0;padding:2px 9px;text-align:center}
+  .go{margin-top:16px;text-align:center;background:#3a1a14;border-color:#a0523a}
+  .sect{margin-top:16px;color:#b8a888;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
+  #rollOv{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none;width:380px}
+  #rollLabel{font-size:20px;color:#f0e4c4;text-shadow:0 2px 8px #000;margin-bottom:6px;letter-spacing:.03em}
+  #dieWrap{position:relative;width:170px;height:170px;margin:0 auto}
+  #die{width:170px;height:170px;overflow:visible;filter:drop-shadow(0 0 18px rgba(255,200,120,.35))}
+  #die polygon{fill:#1d1624;stroke:#d2b070;stroke-width:3}
+  #die path{stroke:#d2b070;stroke-width:1.6;opacity:.55;fill:none}
+  #die.tumble{animation:tumble .9s ease-out}
+  #die.land{animation:land .45s ease-out forwards}
+  #die.crit polygon{stroke:#ffd76a;fill:#3d2d08}
+  #die.fumble polygon{stroke:#ff5a5a;fill:#2a0c0c}
+  @keyframes tumble{0%{transform:rotate(-200deg) scale(.5)}55%{transform:rotate(520deg) scale(1.18)}80%{transform:rotate(640deg) scale(.96)}100%{transform:rotate(720deg) scale(1)}}
+  @keyframes land{0%{transform:rotate(-10deg) scale(1.15)}60%{transform:rotate(4deg) scale(.96)}100%{transform:rotate(0) scale(1)}}
+  #dieNum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:58px;color:#f6ecd2;text-shadow:0 0 14px #000;pointer-events:none}
+  #rollMath{margin-top:8px;font-size:16px;color:#d8d0bd;text-shadow:0 2px 6px #000;min-height:20px}
+  #rollBanner{margin-top:4px;font-size:30px;letter-spacing:.12em;text-shadow:0 2px 10px #000;min-height:36px}
+  #rollBanner.win{color:#b9e6a0}#rollBanner.lose{color:#e08a7a}#rollBanner.crit{color:#ffd76a}#rollBanner.fumble{color:#ff5a5a}
+</style>
+</head>
+<body>
+<div id="vig"></div>
+<div id="hurt"></div>
+
+<div id="create">
+  <h1>HOLLOW WOOD</h1>
+  <p class="muted">Forge your hero, then walk into the forest. It has been waiting.</p>
+  <label>Name <input id="cName" value="Wren" maxlength="18"></label>
+  <label>Race <select id="cRace"></select></label>
+  <label>Class <select id="cClass"></select></label>
+  <p id="cBlurb" class="muted"></p>
+  <p>Points left: <b id="cPts"></b> / 27</p>
+  <div id="stats"></div>
+  <div class="sect">Look</div>
+  <div id="lookOpts"></div>
+  <p id="loadMsg" class="muted">Loading the wood…</p>
+  <button id="cGo" class="go" disabled>Walk into the wood</button>
+  <p class="muted credit">Art: KayKit by Kay Lousberg (CC0, kaylousberg.com). Licences in assets/kaykit/licenses.</p>
+</div>
+
+<div id="hud" hidden>
+  <div class="card">
+    <div id="hName"></div>
+    <div id="hSub" class="muted"></div>
+    <div class="bar"><div id="hHp"></div></div>
+    <div id="hLine" class="muted"></div>
+    <div id="hAbil" class="muted"></div>
+    <div id="hXp" class="muted"></div>
+    <div id="hInv" class="muted"></div>
+    <div id="hTracks" class="muted"></div>
+  </div>
+</div>
+
+<div id="log" hidden></div>
+<div id="prompt" hidden></div>
+<div id="hint" class="muted" hidden>WASD move · Shift run · drag to look · scroll to zoom<br>Space strike · E interact · Q drink or bind a wound</div>
+
+<div id="rollOv" hidden>
+  <div id="rollLabel"></div>
+  <div id="dieWrap">
+    <svg id="die" viewBox="0 0 120 120"><polygon points="60,5 110,33 110,87 60,115 10,87 10,33"/><path d="M60 5L60 60M110 33L60 60M110 87L60 60M60 115L60 60M10 87L60 60M10 33L60 60"/></svg>
+    <div id="dieNum"></div>
+  </div>
+  <div id="rollMath"></div>
+  <div id="rollBanner"></div>
+</div>
+
+<div id="modal" class="screen" hidden>
+  <div class="box"><h2 id="mTitle"></h2><p id="mText"></p><div id="mBtns"></div></div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const mod = s => Math.floor((s - 10) / 2);
+const d = n => 1 + Math.floor(Math.random() * n);
+const dice = (n, die) => { let t = 0; for (let i = 0; i < n; i++) t += d(die); return t; };
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); return o; };
+const names = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, typeof v === 'string' ? v : v.name]));
+const MatStd = o => new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, ...o });
+
+// ---------- rules ----------
+const ABILS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const ABIL_NAME = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const COST = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const POINTS = 27;
+const RACES = {
+  Human:    { bonus: { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 }, scale: 1 },
+  Elf:      { bonus: { dex: 2 }, scale: 1.04 },
+  Dwarf:    { bonus: { con: 2 }, scale: 0.86 },
+  Halfling: { bonus: { cha: 2 }, scale: 0.76 },
+};
+const CLASSES = {
+  Fighter: { die: 10, primary: 'str', saves: ['str', 'con'], skills: ['Athletics', 'Perception'],
+             preset: { str: 15, con: 14, dex: 13, wis: 12, int: 10, cha: 8 },
+             blurb: 'Armoured and sturdy. Hits hard, takes a hit.',
+             look: { body: 'knight', weapon: 'sword', shield: 'round', armour: 'mail', quiver: 'no' } },
+  Rogue:   { die: 8, primary: 'dex', saves: ['dex', 'int'], skills: ['Stealth', 'Acrobatics', 'Perception'],
+             preset: { dex: 15, con: 13, wis: 12, cha: 10, str: 8, int: 14 },
+             blurb: 'Quick and quiet. Spots traps and slips past things.',
+             look: { body: 'rogue_hooded', weapon: 'dagger', shield: 'none', armour: 'leather', quiver: 'no' } },
+  Cleric:  { die: 8, primary: 'wis', saves: ['wis', 'cha'], skills: ['Religion', 'Perception'],
+             preset: { wis: 15, con: 14, str: 12, cha: 10, dex: 8, int: 8 },
+             blurb: 'Faithful and hardy. Knows what to say to the dead.',
+             look: { body: 'barbarian', weapon: 'mace', shield: 'badge', armour: 'robe', quiver: 'no' } },
+  Wizard:  { die: 6, primary: 'int', saves: ['int', 'wis'], skills: ['Arcana', 'Religion'],
+             preset: { int: 15, con: 14, dex: 13, wis: 12, str: 8, cha: 8 },
+             blurb: 'Frail, learned, and curious about the wrong things.',
+             look: { body: 'mage', weapon: 'staff', shield: 'none', armour: 'robe', quiver: 'no' } },
+};
+
+// ---------- look options ----------
+const BODIES = { barbarian: 'Barbarian', knight: 'Knight', mage: 'Mage', ranger: 'Ranger', rogue: 'Rogue', rogue_hooded: 'Rogue (hooded)' };
+const SHIELDS = { none: 'None', round: 'Round', square: 'Square', spikes: 'Spiked', badge: 'Badge' };
+const ARMOURS = { robe: { name: 'Robe', ac: 0 }, leather: { name: 'Leather', ac: 2 }, mail: { name: 'Chain mail', ac: 4 } };
+const BUILDS = { slim: { name: 'Slim', s: 0.85 }, average: { name: 'Average', s: 1 }, broad: { name: 'Broad', s: 1.15 } };
+const WEAPONS = {
+  sword:  { name: 'Longsword', die: 8,  glow: 0x5fe8ff },
+  axe:    { name: 'Battleaxe', die: 10, glow: 0xff5fd0 },
+  mace:   { name: 'Mace',      die: 6,  glow: 0xffe05a },
+  dagger: { name: 'Dagger',    die: 4,  glow: 0x9cff6a, finesse: true },
+  spear:  { name: 'Spear',     die: 8,  glow: 0x7af0ff, reach: 3.4 },
+  staff:  { name: 'Staff',     die: 4,  glow: 0x66a6ff },
+};
+const YESNO = { no: 'No', yes: 'Yes' };
+const LOOK_FIELDS = [
+  ['body', 'Body', BODIES], ['build', 'Build', names(BUILDS)], ['weapon', 'Weapon', names(WEAPONS)],
+  ['shield', 'Shield (+1 AC)', SHIELDS], ['quiver', 'Quiver', YESNO], ['armour', 'Armour (AC)', names(ARMOURS)],
+];
+
+// ---------- progression ----------
+const SKILL_ABIL = { Athletics: 'str', Acrobatics: 'dex', Stealth: 'dex', Perception: 'wis', Survival: 'wis', Religion: 'int', Arcana: 'int', Persuasion: 'cha' };
+const LEVEL_XP = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000]; // XP needed to reach level i+1
+const MAX_LEVEL = 10;
+const levelFromXp = xp => { let L = 1; while (L < MAX_LEVEL && xp >= LEVEL_XP[L]) L++; return L; };
+
+// ---------- content ----------
+const TRAP_TYPES = [
+  { name: 'spike pit',   dice: 2, die: 6, save: 'dex', dc: 13, stun: 0,   spot: 12 },
+  { name: 'snare wire',  dice: 1, die: 4, save: 'dex', dc: 12, stun: 2.5, spot: 11 },
+  { name: 'spore cloud', dice: 1, die: 6, save: 'con', dc: 13, stun: 0,   spot: 13 },
+];
+const CREATURES = {
+  stalker: { name: 'Hollow Stalker', hp: 16, ac: 12, atk: 4, dmg: [1, 8], speed: 3.0, xp: 75,  color: 0x2b2b33, fly: 0 },
+  wraith:  { name: 'Bog Wraith',     hp: 22, ac: 13, atk: 4, dmg: [1, 6], speed: 2.0, xp: 100, color: 0x1d3140, fly: 0.6 },
+  wolf:    { name: 'Shadow Wolf',    hp: 14, ac: 13, atk: 5, dmg: [1, 6], speed: 4.6, xp: 60,  color: 0x121216, fly: 0 },
+};
+const ITEMS = {
+  potion: { name: 'Healing draught', heal: 8 },
+  salve:  { name: 'Herb poultice',   heal: 4 },
+};
+const GRAVE_LORE = [
+  'Here lies Aldous Marrow, who kept the bridge. He did not come back from the ravine.',
+  'Mother Hesse. She sang to the children until they stopped answering.',
+  'Unnamed. The stone was carved from the inside.',
+];
+const PROP_TEXT = {
+  campfire: '[E] Make camp and rest (Survival)',
+  corpse: '[E] Search the remains (Perception)',
+  herb: '[E] Gather herbs (Survival)',
+  grave: '[E] Read the inscription (Religion)',
+  chest: '[E] Pick the lock (Dexterity)',
+};
+const EVENTS = [
+  { title: 'The Antler Shrine', text: 'A shrine of rotted antlers hums low. Something behind the altar is listening.',
+    choices: [
+      { label: 'Pray to the forest spirit', skill: 'Religion', dc: 12,
+        ok: { t: 'The whispers soften into something close to kindness. You feel steadier.', xp: 40, hp: 4 },
+        bad: { t: 'The whispers turn to laughter. Something cold claws at your shoulder.', hp: -3 } },
+      { label: 'Smash the altar', skill: 'Athletics', dc: 13,
+        ok: { t: 'The altar splits. The humming stops and the cold drains out of the air.', xp: 60 },
+        bad: { t: 'The altar bites back. Splinters everywhere.', hp: -4 } },
+      { label: 'Back away quietly', skill: 'Stealth', dc: 10,
+        ok: { t: 'You leave without looking back.', xp: 10 },
+        bad: { t: 'A branch snaps under your boot. The shrine remembers you.', hp: -2 } },
+    ] },
+  { title: 'The Cabin with the Warm Fire', text: 'The door hangs open. The fire is still warm, though nobody has lived here for years.',
+    choices: [
+      { label: 'Search the cupboards', skill: 'Perception', dc: 12,
+        ok: { t: 'A healing salve wrapped in oilcloth. Someone left it for whoever came next.', xp: 35, hp: 6 },
+        bad: { t: 'Scratching inside the walls. You leave before it gets bolder.', hp: -2 } },
+      { label: 'Read the journal', skill: 'Arcana', dc: 13,
+        ok: { t: 'The journal describes a king buried alive, and the way to his heart. Your strikes come truer now.', xp: 50, atk: 1 },
+        bad: { t: 'The ink crawls across the page and writes your name.', hp: -3 } },
+      { label: 'Bar the door and rest', skill: 'Survival', dc: 11,
+        ok: { t: 'You sleep an hour without dreams.', xp: 15, hp: 5 },
+        bad: { t: 'You sleep, and wake with bruises you did not have before.', hp: -2 } },
+    ] },
+  { title: 'A Knight Under the Stone', text: "A knight's sword is planted in a grave. The hilt is warm. The grave is not quite still.",
+    choices: [
+      { label: 'Pull the sword free', skill: 'Athletics', dc: 14,
+        ok: { t: 'It slides out with a sigh. The edge is still sharp. Your blows hit harder now.', xp: 70, dmg: 1 },
+        bad: { t: 'The grave grips your wrist. You tear free, bleeding.', hp: -5 } },
+      { label: 'Pay your respects', skill: 'Religion', dc: 10,
+        ok: { t: 'The knight nods. Old courtesy still counts for something.', xp: 25, hp: 3 },
+        bad: { t: 'You say the wrong words. The grave hums unhappily.', hp: -1 } },
+    ] },
+  { title: 'The Drowned Well', text: "The well is black and still. It says your name, quietly, in your mother's voice.",
+    choices: [
+      { label: 'Drink from the bucket', skill: 'Survival', dc: 13,
+        ok: { t: 'Cold water, clear as glass. A wound you did not know you had begins to close.', xp: 30, hp: 8 },
+        bad: { t: 'It tastes of pennies and something worse. You are sick on the stones.', hp: -4 } },
+      { label: 'Drop a coin and bargain', skill: 'Persuasion', dc: 10,
+        ok: { t: 'The well accepts the coin and returns a sour smile. Some luck, some knowledge.', xp: 20 },
+        bad: { t: 'The well takes the coin and gives nothing back.', xp: 0 } },
+    ] },
+  { title: 'The Rotten Rope Bridge', text: 'A bridge spans a ravine. Half the planks are gone, and something moves in the dark below.',
+    choices: [
+      { label: 'Cross slowly', skill: 'Athletics', dc: 12,
+        ok: { t: 'You reach the far side, breathing hard.', xp: 30 },
+        bad: { t: 'A plank gives way. You catch the rope and haul yourself up, scraped and bruised.', hp: -6 } },
+      { label: 'Sprint across', skill: 'Acrobatics', dc: 14,
+        ok: { t: 'Three strides and you are over. Your heart keeps pounding for a minute after.', xp: 55 },
+        bad: { t: 'You fall, catch a root halfway down, and climb back up.', hp: -8 } },
+    ] },
+  { title: "The Witch's Fire", text: 'A cauldron bubbles over blue coals. Something in it is not stew.',
+    choices: [
+      { label: 'Eat the stew', ab: 'con', dc: 13,
+        ok: { t: 'Hot and sweet and somehow delicious. Your wounds itch, then heal.', xp: 20, hp: 5 },
+        bad: { t: 'It is awful. You are sick, and not very grateful.', hp: -3 } },
+      { label: 'Steal the herbs', skill: 'Stealth', dc: 12,
+        ok: { t: 'A bundle of dried herbs. The witch is asleep. Probably.', xp: 30, hp: 4 },
+        bad: { t: 'The witch wakes and throws a pot at your head.', hp: -4 } },
+    ] },
+  { title: 'The Lantern Tower', text: 'Stone stairs spiral up into the fog. At the top, a lantern burns with blue fire.',
+    choices: [
+      { label: 'Climb the stairs', skill: 'Athletics', dc: 13,
+        ok: { t: 'From the top you can see the faint green glow of a heart somewhere far off.', xp: 40 },
+        bad: { t: 'A step crumbles. You tumble back down.', hp: -3 } },
+      { label: 'Search the base', skill: 'Perception', dc: 12,
+        ok: { t: 'Old coins and a candle that never goes out.', xp: 30, hp: 3 },
+        bad: { t: 'Dust, and the sound of something climbing down to see you.', xp: 0 } },
+    ] },
+  { title: 'The Hollow Cave', text: 'A cold draft breathes out of a cave mouth. Bones line the entrance, arranged like a welcome.',
+    choices: [
+      { label: 'Enter quietly', skill: 'Stealth', dc: 13,
+        ok: { t: 'The cave holds a box of silver coins and something that is sleeping.', xp: 45 },
+        bad: { t: 'The bones clatter. Something very cold touches your neck.', hp: -4 } },
+      { label: 'Call out', skill: 'Persuasion', dc: 14,
+        ok: { t: 'Something answers with a polite cough and lets you pass.', xp: 20 },
+        bad: { t: 'Something answers with a scream.', hp: -4 } },
+    ] },
+];
+const HEART_EV = {
+  title: "The Hollow King's Heart",
+  text: 'A pale king sits in a ring of mushrooms, his crown already cracking. His heart is a green lantern in his chest.',
+  choices: [
+    { label: 'Lay the Hollow King to rest', skill: 'Religion', dc: 15,
+      ok: { t: 'The lantern goes out. For the first time, the forest is quiet.', win: true },
+      bad: { t: 'The king opens his eyes and laughs. Try again.', hp: -6 } },
+    { label: 'Break the lantern with your blade', skill: 'Athletics', dc: 16,
+      ok: { t: 'The glass shatters and the forest breathes out.', win: true },
+      bad: { t: 'The lantern flares and burns your hands.', hp: -8 } },
+  ],
+};
+const WHISPERS = [
+  'Something behind you says your name in your own voice.',
+  'A branch snaps somewhere to the left. Then again, slower.',
+  'The fog breathes out, and the trees lean a little closer.',
+  'Someone hums a lullaby you almost remember.',
+  'The lantern gutters for no reason at all.',
+  'Wet footprints walk beside you, then stop.',
+];
+
+// ---------- XP tracks & upgrades ----------
+// Every XP award goes to the total and to one track. Each track ranks up on its own
+// and offers a choice of lasting upgrades.
+const TRACKS = {
+  combat:   { name: 'Combat' },
+  scout:    { name: 'Scouting' },
+  survival: { name: 'Survival' },
+  lore:     { name: 'Lore' },
+  trick:    { name: 'Trickery' },
+};
+const TRACK_XP = [0, 40, 110, 230, 420, 680]; // track XP needed for ranks 2 to 6
+const rankFromTrackXp = xp => { let r = 1; while (r < 6 && xp >= TRACK_XP[r]) r++; return r; };
+const SKILL_TRACK = { Athletics: 'combat', Acrobatics: 'scout', Stealth: 'scout', Perception: 'scout',
+                      Survival: 'survival', Religion: 'lore', Arcana: 'lore', Persuasion: 'trick' };
+const UPGRADES = {
+  combat: [
+    { name: 'Heavy blows', desc: '+1 damage', apply: p => { p.dmg += 1; } },
+    { name: 'Keen eye', desc: '+1 to attack rolls', apply: p => { p.atk += 1; } },
+    { name: 'Thick hide', desc: '+4 max HP', apply: p => { p.maxHp += 4; p.hp += 4; } },
+    { name: 'Parry', desc: '+1 armour', apply: p => { p.acBonus += 1; } },
+    { name: 'Bloodlust', desc: 'Heal 3 HP whenever you drop a foe', apply: p => { p.killHeal += 3; } },
+  ],
+  scout: [
+    { name: 'Light feet', desc: '+1 to Stealth, Perception and Acrobatics', apply: p => { p.bonus.scout += 1; } },
+    { name: 'Keen ears', desc: '+1 to spotting traps and sneaking past', apply: p => { p.bonus.scout += 1; } },
+    { name: 'Trap sense', desc: '+1 to disarming traps', apply: p => { p.bonus.scout += 1; } },
+    { name: 'Long stride', desc: '+0.6 run speed', apply: p => { p.runBoost += 0.6; } },
+  ],
+  survival: [
+    { name: 'Field medic', desc: 'Healing items restore +2 HP', apply: p => { p.healBonus += 2; } },
+    { name: 'Forager', desc: 'Herb patches always yield a poultice', apply: p => { p.forage = true; } },
+    { name: 'Campfire warmth', desc: 'Campfires heal 25% more', apply: p => { p.restPct += 0.25; } },
+    { name: 'Hardy', desc: '+3 max HP', apply: p => { p.maxHp += 3; p.hp += 3; } },
+  ],
+  lore: [
+    { name: 'Scholar', desc: '+1 to Religion and Arcana', apply: p => { p.bonus.lore += 1; } },
+    { name: "Reader's eye", desc: 'Lore grants +10 XP per award', apply: p => { p.loreXp += 10; } },
+    { name: 'Ward mark', desc: '+1 armour', apply: p => { p.acBonus += 1; } },
+    { name: 'Blessing', desc: '+1 to Religion and Persuasion', apply: p => { p.bonus.lore += 1; } },
+  ],
+  trick: [
+    { name: 'Nimble fingers', desc: '+1 to picking locks and searching', apply: p => { p.bonus.trick += 1; } },
+    { name: 'Scavenger', desc: 'Corpses sometimes hold an extra poultice', apply: p => { p.scavenge = true; } },
+    { name: 'Quick hands', desc: '+1 to Dexterity checks', apply: p => { p.bonus.trick += 1; } },
+    { name: 'Silver tongue', desc: '+1 to Persuasion', apply: p => { p.bonus.trick += 1; } },
+  ],
+};
+
+// ---------- game state ----------
+const C = {
+  name: 'Wren', race: 'Human', cls: 'Fighter', base: { ...CLASSES.Fighter.preset },
+  look: { build: 'average', ...CLASSES.Fighter.look },
+};
+let state = 'create';           // create | play | rolling | modal | dead | won
+let P = null;
+let won = false;
+let hurt = 0, whisperT = 35;
+let camYaw = 0, camPitch = 0.35, camDist = 6.5, dragging = false;
+const keys = {};
+const logs = [];
+let trees = [], traps = [], creatures = [], pois = [], keep = [], PROPS = [];
+let heart = null;
+let hero = null, lantern = null;
+// ---------- KayKit asset library (CC0, Kay Lousberg, kaylousberg.com) ----------
+const KIT = 'assets/kaykit/';
+const BODY_FILES = { barbarian: 'Barbarian', knight: 'Knight', mage: 'Mage', ranger: 'Ranger', rogue: 'Rogue', rogue_hooded: 'Rogue_Hooded' };
+const ITEM_KEYS = ['sword_1handed', 'axe_1handed', 'axe_2handed', 'dagger', 'staff', 'shield_round_color', 'shield_square', 'shield_spikes', 'shield_badge_color', 'quiver'];
+const FOREST_KEYS = ['Tree_1_A', 'Tree_1_B', 'Tree_2_A', 'Tree_2_B', 'Tree_3_A', 'Tree_4_A', 'Tree_4_B',
+                     'Tree_Bare_1_A', 'Tree_Bare_1_B', 'Tree_Bare_2_A', 'Tree_Bare_2_B',
+                     'Bush_1_A', 'Bush_2_A', 'Bush_3_A', 'Bush_4_A', 'Bush_4_B',
+                     'Rock_1_A', 'Rock_1_B', 'Rock_2_A', 'Rock_3_A', 'Rock_3_B',
+                     'Grass_1_A', 'Grass_1_B', 'Grass_2_A'];
+const DUNGEON_KEYS = ['chest', 'trunk_small_A', 'trunk_medium_A', 'floor_tile_big_spikes', 'pillar'];
+const CLIP_FILES = ['Rig_Medium_General', 'Rig_Medium_MovementBasic'];
+// Fantasy Props MegaKit (CC0, Quaternius): candles, cauldron, potion, barrel, crate.
+const PROP_KEYS = ['CandleStick_Triple', 'Candle_1', 'Cauldron', 'Potion_2', 'Barrel', 'Crate_Wooden'];
+// Universal Animation Library (CC0, Quaternius), retargeted onto Rig_Medium at load time.
+const UAL_FILE = 'assets/ual/UAL1_Standard.glb';
+const UAL_CLIPS = ['Sword_Attack', 'Spell_Simple_Shoot'];
+// UAL bone -> Rig_Medium bone. The glTF loader strips the dots from KayKit names (upperarm.l -> upperarml).
+const UAL_BONE = {
+  pelvis: 'hips', spine_01: 'spine', spine_03: 'chest', Head: 'head',
+  upperarm_l: 'upperarml', lowerarm_l: 'lowerarml', hand_l: 'handl',
+  upperarm_r: 'upperarmr', lowerarm_r: 'lowerarmr', hand_r: 'handr',
+  thigh_l: 'upperlegl', calf_l: 'lowerlegl', foot_l: 'footl', ball_l: 'toesl',
+  thigh_r: 'upperlegr', calf_r: 'lowerlegr', foot_r: 'footr', ball_r: 'toesr',
+};
+
+const ASSET = { bodies: {}, items: {}, forest: {}, dungeon: {}, props: {}, clips: {} };
+const gltfLoader = new GLTFLoader();
+const loadGLTF = url => new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
+
+// Every model is fetched once; the progress line on the create screen counts them.
+async function loadAssets() {
+  const total = Object.keys(BODY_FILES).length + ITEM_KEYS.length + FOREST_KEYS.length + DUNGEON_KEYS.length + CLIP_FILES.length + PROP_KEYS.length + 1;
+  let done = 0;
+  const track = p => p.then(v => { done++; $('loadMsg').textContent = `Loading the wood… ${done}/${total}`; return v; });
+  const jobs = [];
+  for (const [k, f] of Object.entries(BODY_FILES)) jobs.push(track(loadGLTF(`${KIT}adventurers/characters/${f}.glb`)).then(g => { ASSET.bodies[k] = g; }));
+  for (const k of ITEM_KEYS) jobs.push(track(loadGLTF(`${KIT}adventurers/items/${k}.gltf`)).then(g => { ASSET.items[k] = g; }));
+  for (const k of FOREST_KEYS) jobs.push(track(loadGLTF(`${KIT}forest/${k}_Color1.gltf`)).then(g => { ASSET.forest[k] = g; }));
+  for (const k of DUNGEON_KEYS) jobs.push(track(loadGLTF(`${KIT}dungeon/${k}.gltf`)).then(g => { ASSET.dungeon[k] = g; }));
+  for (const f of CLIP_FILES) {
+    jobs.push(track(loadGLTF(`${KIT}adventurers/anims/${f}.glb`)).then(g => { for (const c of g.animations) ASSET.clips[c.name] = c; }));
+  }
+  for (const k of PROP_KEYS) jobs.push(track(loadGLTF(`assets/props/${k}.gltf`)).then(g => { ASSET.props[k] = g; }));
+  let ual = null;
+  jobs.push(track(loadGLTF(UAL_FILE)).then(g => { ual = g; }));
+  await Promise.all(jobs);
+  if (ual) for (const c of ual.animations) if (UAL_CLIPS.includes(c.name)) ASSET.clips[c.name] = retargetUAL(c, ual);
+  // Every glTF in a pack carries its own copy of the same atlas. Point them all at one texture.
+  shareMap(Object.values(ASSET.forest));
+  shareMap(Object.values(ASSET.dungeon));
+}
+function shareMap(models) {
+  let tex = null;
+  for (const g of models) {
+    g.scene.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.map) return;
+      if (!tex) tex = o.material.map;
+      o.material.map = tex;
+      o.material.needsUpdate = true;
+    });
+  }
+}
+
+// Copy a UAL clip onto Rig_Medium. Each keyframe is re-based from the UAL rest pose to the
+// Rig_Medium rest pose, and hip height is scaled to the Rig_Medium proportions.
+function retargetUAL(clip, src) {
+  const body = ASSET.bodies.knight.scene;
+  body.updateMatrixWorld(true);
+  src.scene.updateMatrixWorld(true);
+  const fix = {};
+  for (const [u, k] of Object.entries(UAL_BONE)) {
+    const s = src.scene.getObjectByName(u), t = body.getObjectByName(k);
+    if (s && t) fix[u] = t.quaternion.clone().multiply(s.quaternion.clone().invert());
+  }
+  const hipH = (root, a, b) => {
+    const pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    root.getObjectByName(a).getWorldPosition(pa); root.getObjectByName(b).getWorldPosition(pb);
+    return pb.y - pa.y;
+  };
+  const sc = (hipH(body, 'hips', 'head') || 1) / (hipH(src.scene, 'pelvis', 'Head') || 1);
+  const tracks = [];
+  const q = new THREE.Quaternion();
+  for (const t of clip.tracks) {
+    const i = t.name.indexOf('.');
+    const u = t.name.slice(0, i), prop = t.name.slice(i + 1);
+    const k = UAL_BONE[u];
+    if (!k) continue;
+    if (prop === 'quaternion' && fix[u]) {
+      const vals = new Float32Array(t.values.length);
+      for (let n = 0; n < t.times.length; n++) {
+        q.fromArray(t.values, n * 4).premultiply(fix[u]).toArray(vals, n * 4);
+      }
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${k}.quaternion`, t.times, vals));
+    } else if (prop === 'position' && k === 'hips') {
+      const vals = t.values.map(v => v * sc);
+      tracks.push(new THREE.VectorKeyframeTrack('hips.position', t.times, vals));
+    }
+  }
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
+
+// Skinned clone of a KayKit body (bones and skin rebound to the copy).
+const cloneBody = key => SkeletonUtils.clone(ASSET.bodies[key].scene);
+
+// Bounds of the skinned vertices as currently posed (setFromObject only sees the bind pose).
+function postureBox(model) {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  model.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    o.skeleton.update();
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      o.applyBoneTransform(i, v);
+      box.expandByPoint(v);
+    }
+  });
+  return box;
+}
+
+// Scale a model so it stands `height` tall with its feet on y=0. Returns the wrapper to place.
+function fitBody(model, height, widthMul = 1) {
+  const box = postureBox(model);
+  const h = (box.max.y - box.min.y) || 1;
+  const k = height / h;
+  model.position.y = -box.min.y;
+  const holder = new THREE.Group();
+  holder.scale.set(k * widthMul, k, k * widthMul);
+  holder.add(model);
+  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+  return holder;
+}
+
+// One InstancedMesh per submesh of a glTF, placed by `places` = [{x, y, z, ry, s}].
+// Large repeated scenery (trees, bushes, rocks, grass) becomes a handful of draw calls.
+function scatter(gltf, places, opts = {}) {
+  gltf.scene.updateMatrixWorld(true);
+  const parts = [];
+  gltf.scene.traverse(o => { if (o.isMesh) parts.push(o); });
+  const out = [];
+  const R = new THREE.Matrix4(), T = new THREE.Matrix4(), S = new THREE.Matrix4(), M = new THREE.Matrix4();
+  for (const part of parts) {
+    const inst = new THREE.InstancedMesh(part.geometry, part.material, places.length);
+    places.forEach((p, i) => {
+      R.makeRotationY(p.ry || 0);
+      T.makeTranslation(p.x, p.y, p.z);
+      S.makeScale(p.s, p.s, p.s);
+      M.copy(T).multiply(R).multiply(S).multiply(part.matrixWorld);
+      inst.setMatrixAt(i, M);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    inst.castShadow = opts.cast !== false;
+    inst.receiveShadow = true;
+    scene.add(inst);
+    out.push(inst);
+  }
+  return out;
+}
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1d2a40);
+scene.fog = new THREE.FogExp2(0x2a3c58, 0.0085);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xa9c2e6, 0x3c3424, 1.6));
+// Moonlight casts the shadows. Its shadow frustum follows the hero (see frame()).
+const moon = new THREE.DirectionalLight(0xcad9f2, 2.1);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
+moon.shadow.bias = -0.0006;
+moon.shadow.normalBias = 0.03;
+scene.add(moon, moon.target);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// ---------- terrain ----------
+const rawH = (x, z) => Math.sin(x * 0.045) * 1.6 + Math.cos(z * 0.05) * 1.4 + Math.sin((x + z) * 0.11) * 0.6 + Math.cos(x * 0.017 - z * 0.023) * 3;
+const H0 = rawH(0, 0);
+const heightAt = (x, z) => rawH(x, z) - H0;
+const groundGeo = new THREE.PlaneGeometry(300, 300, 150, 150).rotateX(-Math.PI / 2);
+{
+  const pos = groundGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
+  groundGeo.computeVertexNormals();
+}
+const ground = new THREE.Mesh(groundGeo, MatStd({ color: 0x4d7d4e, roughness: 1 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- shared geometry & materials ----------
+const stoneMat = MatStd({ color: 0x5a5a56, roughness: 1 });
+const heartMat = new THREE.MeshStandardMaterial({ color: 0x3dffa0, emissive: 0x23d67a, emissiveIntensity: 1.2, roughness: 0.3 });
+const plateGeo = new THREE.CylinderGeometry(0.9, 0.9, 0.05, 14);
+const ringGeo = new THREE.RingGeometry(0.85, 1, 24).rotateX(-Math.PI / 2);
+
+// Clone a loaded glTF piece, scale it and let it cast and take shadows.
+function prop(gltf, s = 1) {
+  const o = gltf.scene.clone(true);
+  o.scale.setScalar(s);
+  o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  return o;
+}
+function shadowed(g) {
+  g.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  return g;
+}
+
+// ---------- placement ----------
+function spotOK(x, z, r) {
+  if (Math.hypot(x, z) < 6 || Math.abs(x) > 138 || Math.abs(z) > 138) return false;
+  for (const k of keep) if (Math.hypot(x - k.x, z - k.z) < k.r + r) return false;
+  for (const t of trees) if (Math.hypot(x - t.x, z - t.z) < t.r + r) return false;
+  return true;
+}
+function findSpot(minD, maxD, r) {
+  for (let i = 0; i < 500; i++) {
+    const a = Math.random() * Math.PI * 2, dd = minD + Math.random() * (maxD - minD);
+    const x = Math.cos(a) * dd, z = Math.sin(a) * dd;
+    if (spotOK(x, z, r)) return { x, z };
+  }
+  return null;
+}
+
+// ---------- traps: hidden until spotted, then a spike tile with a red telegraph ring ----------
+function buildTrap(s) {
+  const def = pick(TRAP_TYPES);
+  const g = new THREE.Group();
+  if (ASSET.dungeon.floor_tile_big_spikes) g.add(shadowed(prop(ASSET.dungeon.floor_tile_big_spikes, 0.5)));
+  else g.add(mesh(plateGeo, MatStd({ color: 0x3b2e22, roughness: 1 }), 0, 0.03, 0));
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xff3b2e });
+  g.add(mesh(ringGeo, ringMat, 0, 0.07, 0));
+  g.position.set(s.x, heightAt(s.x, s.z), s.z);
+  g.visible = false;
+  scene.add(g);
+  traps.push({ def, g, ringMat, x: s.x, z: s.z, state: 'hidden' });
+}
+
+// ---------- points of interest (beacons) ----------
+function buildBeacon(s, color) {
+  const orbM = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
+  const beamM = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false });
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.SphereGeometry(0.22, 12, 10), orbM, 0, 2.4, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 6), beamM, 0, 2.2, 0));
+  g.position.set(s.x, heightAt(s.x, s.z), s.z);
+  scene.add(g);
+  return [orbM, beamM];
+}
+
+// ---------- props: campfires, corpses, herbs, graves, chests ----------
+function makeProp(kind, s) {
+  const g = new THREE.Group();
+  g.position.set(s.x, heightAt(s.x, s.z), s.z);
+  g.rotation.y = Math.random() * Math.PI * 2;
+  scene.add(g);
+  const p = { kind, x: s.x, z: s.z, used: false, g, flame: null, lid: null };
+  if (kind === 'campfire') {
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      const r = ASSET.forest.Rock_2_A ? prop(ASSET.forest.Rock_2_A, 0.5 + Math.random() * 0.2) : mesh(new THREE.BoxGeometry(0.35, 0.25, 0.35), stoneMat);
+      r.position.set(Math.cos(a) * 1.0, 0.05, Math.sin(a) * 1.0);
+      g.add(r);
+    }
+    for (let i = 0; i < 3; i++) {
+      // stumps as seats around the fire
+      const a = i / 3 * Math.PI * 2 + 0.6;
+      const lg = ASSET.dungeon.trunk_small_A ? prop(ASSET.dungeon.trunk_small_A, 0.8) : mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 6), stoneMat);
+      lg.position.set(Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9);
+      lg.rotation.y = Math.random() * Math.PI * 2;
+      g.add(lg);
+    }
+    const addFlame = (r, h, col, op, y) => {
+      const m = mesh(new THREE.ConeGeometry(r, h, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }), 0, y, 0);
+      g.add(m);
+      return m;
+    };
+    p.flame = addFlame(0.36, 1.05, 0xff7a1a, 0.5, 0.6);
+    p.flameIn = addFlame(0.19, 0.75, 0xffd23a, 0.85, 0.48);
+    const fl = new THREE.PointLight(0xff8a3a, 1.6, 12, 1.6);
+    fl.position.set(0, 1.0, 0);
+    g.add(fl);
+    // camp dressing: a cauldron by the fire, a barrel and a crate on the far side
+    if (ASSET.props.Cauldron) { const pot = prop(ASSET.props.Cauldron, 1.0); pot.position.set(Math.cos(5.7) * 1.3, 0, Math.sin(5.7) * 1.3); g.add(pot); }
+    if (ASSET.props.Barrel) { const b = prop(ASSET.props.Barrel, 1.0); b.position.set(Math.cos(1.7) * 3.1, 0, Math.sin(1.7) * 3.1); g.add(b); }
+    if (ASSET.props.Crate_Wooden) { const c = prop(ASSET.props.Crate_Wooden, 1.0); c.position.set(Math.cos(3.7) * 3.2, 0, Math.sin(3.7) * 3.2); c.rotation.y = 0.5; g.add(c); }
+  } else if (kind === 'corpse') {
+    // A KayKit body held in its Death pose from the animation library.
+    const key = pick(['barbarian', 'knight', 'ranger', 'mage', 'rogue']);
+    const model = cloneBody(key);
+    const holder = fitBody(model, BODY_HEIGHT * 0.95);
+    const mixer = new THREE.AnimationMixer(model);
+    mixer.clipAction(ASSET.clips.Death_A_Pose).play();
+    mixer.update(0.001);
+    holder.rotation.y = Math.random() * Math.PI * 2;
+    g.add(holder);
+    p.holder = holder;
+    refitToGround(holder, model);
+  } else if (kind === 'herb') {
+    const hm = new THREE.MeshStandardMaterial({ color: 0x66ddff, emissive: 0x3ab8e6, emissiveIntensity: 1.5, roughness: 0.4 });
+    if (ASSET.forest.Bush_1_A) g.add(prop(ASSET.forest.Bush_1_A, 0.9));
+    for (let i = 0; i < 4; i++) g.add(mesh(new THREE.SphereGeometry(0.1, 8, 6), hm, (Math.random() - 0.5) * 0.9, 0.22, (Math.random() - 0.5) * 0.9));
+    if (ASSET.props.Potion_2) { const pt = prop(ASSET.props.Potion_2, 1.6); pt.position.set(0.6, 0, -0.5); g.add(pt); }
+  } else if (kind === 'grave') {
+    if (ASSET.dungeon.pillar) {
+      const st = prop(ASSET.dungeon.pillar, 0.5);
+      st.scale.set(0.5, 0.2, 0.2);
+      g.add(st);
+    } else {
+      g.add(mesh(new THREE.BoxGeometry(0.8, 1.1, 0.18), stoneMat, 0, 0.55, 0));
+    }
+    g.add(mesh(new THREE.BoxGeometry(0.9, 0.12, 0.3), stoneMat, 0, 0.06, 0));
+    // candles at the foot of the grave
+    if (ASSET.props.CandleStick_Triple) { const cs = prop(ASSET.props.CandleStick_Triple, 1.6); cs.position.set(0.7, 0, 0.45); g.add(cs); }
+    if (ASSET.props.Candle_1) { const c1 = prop(ASSET.props.Candle_1, 3); c1.position.set(-0.6, 0.12, 0.4); g.add(c1); }
+  } else if (kind === 'chest') {
+    const c = ASSET.dungeon.chest ? prop(ASSET.dungeon.chest, 0.9) : mesh(new THREE.BoxGeometry(1.0, 0.55, 0.6), stoneMat, 0, 0.28, 0);
+    g.add(c);
+    p.lid = c.getObjectByName ? c.getObjectByName('chest_lid') : null;
+  }
+  PROPS.push(p);
+}
+// After posing a corpse, drop it so its lowest vertex sits on the ground.
+function refitToGround(holder, model) {
+  const box = postureBox(model);
+  model.position.y = -box.min.y;
+  holder.updateMatrixWorld(true);
+}
+
+// ---------- creatures (procedural: the packs have no monsters) ----------
+function buildCreature(kind) {
+  const def = CREATURES[kind];
+  const body = MatStd({ color: def.color, roughness: 0.9 });
+  const eye = new THREE.MeshBasicMaterial({ color: 0xff3322 });
+  const g = new THREE.Group();
+  const eyes = (y, z, sp) => { for (const s of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.05, 8, 6), eye, s * sp, y, z)); };
+  if (kind === 'wolf') {
+    g.add(mesh(new THREE.BoxGeometry(0.5, 0.5, 1.2), body, 0, 0.75, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.36, 0.36, 0.44), body, 0, 0.98, 0.72));
+    for (const [x, z] of [[-0.18, 0.4], [0.18, 0.4], [-0.18, -0.4], [0.18, -0.4]]) g.add(mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1), body, x, 0.35, z));
+    eyes(1.02, 0.95, 0.1);
+  } else if (kind === 'wraith') {
+    const cone = mesh(new THREE.ConeGeometry(0.55, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x2a8fb0, emissiveIntensity: 0.8, transparent: true, opacity: 0.6, depthWrite: false, roughness: 0.4 }), 0, 1.5, 0);
+    cone.rotation.x = Math.PI;
+    g.add(cone);
+    eyes(2.2, 0.42, 0.14);
+  } else {
+    g.add(mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.8, 8), body, 0, 0.9, 0));
+    g.add(mesh(new THREE.SphereGeometry(0.28, 12, 10), body, 0, 2.05, 0));
+    eyes(2.1, 0.25, 0.1);
+  }
+  return shadowed(g);
+}
+function spawnCreature(kind, s) {
+  const def = CREATURES[kind];
+  const g = buildCreature(kind);
+  g.position.set(s.x, heightAt(s.x, s.z) + def.fly, s.z);
+  scene.add(g);
+  creatures.push({ kind, def, mesh: g, x: s.x, z: s.z, hp: def.hp, state: 'wander', home: { x: s.x, z: s.z },
+                   wa: Math.random() * Math.PI * 2, wt: Math.random() * 3, checked: false, lost: 0, cool: 0, dead: false });
+}
+
+// ---------- ambient particles: embers, fireflies, campfire sparks ----------
+// soft round sprite, so points read as glows rather than squares
+const dotTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.75)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const EMBERS = 260;
+const emberGeo = new THREE.BufferGeometry();
+{
+  const ep = new Float32Array(EMBERS * 3);
+  for (let i = 0; i < EMBERS; i++) {
+    ep[i * 3] = (Math.random() - 0.5) * 50;
+    ep[i * 3 + 1] = Math.random() * 14;
+    ep[i * 3 + 2] = (Math.random() - 0.5) * 50;
+  }
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(ep, 3));
+}
+const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({ color: 0xffa05a, size: 0.09, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, map: dotTex }));
+scene.add(embers);
+
+const FLIES = 110;
+const flyGeo = new THREE.BufferGeometry();
+const flyBase = new Float32Array(FLIES * 3), flyPh = new Float32Array(FLIES);
+{
+  const fp = new Float32Array(FLIES * 3);
+  for (let i = 0; i < FLIES; i++) {
+    flyBase[i * 3] = (Math.random() - 0.5) * 44;
+    flyBase[i * 3 + 1] = 0.8 + Math.random() * 2.8;
+    flyBase[i * 3 + 2] = (Math.random() - 0.5) * 44;
+    flyPh[i] = Math.random() * 6.28;
+    fp.set(flyBase.subarray(i * 3, i * 3 + 3), i * 3);
+  }
+  flyGeo.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+}
+const fireflies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ color: 0xc8ff9a, size: 0.13, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, map: dotTex }));
+scene.add(fireflies);
+function updateFireflies(t) {
+  const a = flyGeo.attributes.position;
+  for (let i = 0; i < FLIES; i++) {
+    a.setXYZ(i,
+      flyBase[i * 3] + Math.sin(t * 0.4 + flyPh[i]) * 1.2,
+      flyBase[i * 3 + 1] + Math.sin(t * 1.3 + flyPh[i] * 2) * 0.5,
+      flyBase[i * 3 + 2] + Math.cos(t * 0.35 + flyPh[i]) * 1.2);
+  }
+  a.needsUpdate = true;
+}
+
+const SPARKS = 150;
+const sparkGeo = new THREE.BufferGeometry();
+const sparkPos = new Float32Array(SPARKS * 3), sparkVel = new Float32Array(SPARKS * 3), sparkLife = new Float32Array(SPARKS);
+sparkPos.fill(-500);
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xffb060, size: 0.16, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, map: dotTex }));
+scene.add(sparks);
+function updateSparks(dt) {
+  const fires = PROPS.filter(p => p.kind === 'campfire');
+  for (let i = 0; i < SPARKS; i++) {
+    const o = i * 3;
+    sparkLife[i] -= dt;
+    if (sparkLife[i] <= 0) {
+      if (!fires.length) continue;
+      const f = fires[i % fires.length];
+      sparkLife[i] = 1.0 + Math.random() * 1.4;
+      sparkPos[o] = f.x + (Math.random() - 0.5) * 0.4;
+      sparkPos[o + 1] = heightAt(f.x, f.z) + 0.8;
+      sparkPos[o + 2] = f.z + (Math.random() - 0.5) * 0.4;
+      sparkVel[o] = (Math.random() - 0.5) * 0.6;
+      sparkVel[o + 1] = 1.2 + Math.random() * 1.2;
+      sparkVel[o + 2] = (Math.random() - 0.5) * 0.6;
+    } else {
+      sparkVel[o + 1] -= dt * 0.6;
+      sparkPos[o] += sparkVel[o] * dt;
+      sparkPos[o + 1] += sparkVel[o + 1] * dt;
+      sparkPos[o + 2] += sparkVel[o + 2] * dt;
+    }
+  }
+  sparkGeo.attributes.position.needsUpdate = true;
+}
+// ---------- forest: KayKit trees, bushes, rocks and grass, instanced by model ----------
+const LIVE_TREES = ['Tree_1_A', 'Tree_1_B', 'Tree_2_A', 'Tree_2_B', 'Tree_3_A', 'Tree_4_A', 'Tree_4_B'];
+const BARE_TREES = ['Tree_Bare_1_A', 'Tree_Bare_1_B', 'Tree_Bare_2_A', 'Tree_Bare_2_B'];
+const BUSHES = ['Bush_1_A', 'Bush_2_A', 'Bush_3_A', 'Bush_4_A', 'Bush_4_B'];
+const ROCKS = ['Rock_1_A', 'Rock_1_B', 'Rock_2_A', 'Rock_3_A', 'Rock_3_B'];
+const GRASS = ['Grass_1_A', 'Grass_1_B', 'Grass_2_A'];
+const treeBuckets = {};
+
+// Trunks are collected per model here and instanced once, in flushTrees().
+function addTree(x, z, dead) {
+  const key = pick(dead ? BARE_TREES : LIVE_TREES);
+  const p = { x, y: heightAt(x, z), z, ry: Math.random() * Math.PI * 2, s: 0.9 + Math.random() * 0.35 };
+  (treeBuckets[key] ||= []).push(p);
+}
+function flushTrees() {
+  for (const [k, places] of Object.entries(treeBuckets)) scatter(ASSET.forest[k], places);
+}
+
+// Scatter `count` copies of random models from `keys` (no collision, purely visual).
+function scatterSet(models, keys, count, r, sMin, sMax, cast = true) {
+  const buckets = {};
+  for (let i = 0; i < count; i++) {
+    const s = findSpot(4, 135, r);
+    if (!s) break;
+    const k = pick(keys);
+    (buckets[k] ||= []).push({ x: s.x, y: heightAt(s.x, s.z), z: s.z, ry: Math.random() * Math.PI * 2, s: sMin + Math.random() * (sMax - sMin) });
+  }
+  for (const [k, places] of Object.entries(buckets)) if (models[k]) scatter(models[k], places, { cast });
+}
+
+function scatterDecor() {
+  scatterSet(ASSET.forest, BUSHES, 200, 0.7, 0.9, 1.4);
+  scatterSet(ASSET.forest, ROCKS, 90, 0.7, 0.8, 1.3);
+  scatterSet(ASSET.forest, GRASS, 600, 0.25, 0.9, 1.3, false);
+  scatterSet({ trunk: ASSET.dungeon.trunk_medium_A }, ['trunk'], 14, 1.0, 0.8, 1.0);
+}
+// ---------- hero: KayKit body on the Rig_Medium skeleton, animated by the pack's own clips ----------
+const BODY_HEIGHT = 2.05;
+const WEAPON_MODEL = { sword: 'sword_1handed', axe: 'axe_1handed', mace: 'axe_2handed', dagger: 'dagger', spear: 'staff', staff: 'staff' };
+const SHIELD_MODEL = { round: 'shield_round_color', square: 'shield_square', spikes: 'shield_spikes', badge: 'shield_badge_color' };
+const HERO_CLIPS = ['Idle_A', 'Walking_A', 'Running_A', 'Hit_A', 'Death_A', 'Interact', 'Use_Item', 'Throw', 'Sword_Attack', 'Spell_Simple_Shoot'];
+// Melee weapons swing; the staff casts.
+const attackClip = weapon => (weapon === 'staff' ? 'Spell_Simple_Shoot' : 'Sword_Attack');
+
+// Attach a loaded item to a bone. A glow colour gives weapons their neon edge.
+function gear(bone, key, glow) {
+  const g = ASSET.items[key].scene.clone(true);
+  if (glow !== undefined) {
+    g.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = o.material.clone();
+      o.material.emissive = new THREE.Color(glow);
+      o.material.emissiveIntensity = 0.4;
+    });
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  bone.add(g);
+  return g;
+}
+
+function buildHero() {
+  if (hero) scene.remove(hero);
+  hero = new THREE.Group();
+  const L = C.look, race = RACES[C.race], bw = BUILDS[L.build].s;
+  const model = cloneBody(L.body);
+  const holder = fitBody(model, BODY_HEIGHT, bw);
+  holder.scale.multiplyScalar(race.scale);
+  hero.add(holder);
+
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = {};
+  for (const n of HERO_CLIPS) if (ASSET.clips[n]) actions[n] = mixer.clipAction(ASSET.clips[n], model);
+  const rig = { mixer, actions, cur: null, lock: null, keep: false };
+  mixer.addEventListener('finished', e => { if (rig.lock === e.action && !rig.keep) rig.lock = null; });
+  hero.userData.rig = rig;
+
+  const hand = model.getObjectByName('handslotr');
+  const offHand = model.getObjectByName('handslotl');
+  const chest = model.getObjectByName('chest');
+  if (hand) gear(hand, WEAPON_MODEL[L.weapon], WEAPONS[L.weapon].glow);
+  if (offHand && L.shield !== 'none') gear(offHand, SHIELD_MODEL[L.shield]);
+  if (chest && L.quiver === 'yes') {
+    const q = new THREE.Group();
+    q.position.set(0.1, 0.34, -0.3);
+    q.rotation.set(-0.35, 0, -0.2);
+    chest.add(q);
+    gear(q, 'quiver');
+  }
+
+  // lantern travels with the hero
+  lantern = new THREE.PointLight(0xffb060, 2.2, 22, 1.6);
+  lantern.position.set(0.5, 1.9, 0.7);
+  hero.add(lantern);
+  scene.add(hero);
+  crossTo(rig, 'Idle_A', 0);
+}
+
+// Looping locomotion and idle.
+function crossTo(rig, name, fade = 0.2) {
+  const a = rig.actions[name];
+  if (!a || rig.cur === a) return;
+  a.reset().setEffectiveWeight(1).fadeIn(fade).play();
+  if (rig.cur) rig.cur.fadeOut(fade);
+  rig.cur = a;
+}
+
+// One-shot clip (attack, hit, interact, heal, death). `lock` stops locomotion until it ends;
+// `keep` holds the last frame (used for death).
+function heroAct(name, speed = 1, opts = {}) {
+  const rig = hero && hero.userData.rig;
+  const a = rig && rig.actions[name];
+  if (!a) return;
+  a.reset();
+  a.setLoop(THREE.LoopOnce, 1);
+  a.clampWhenFinished = true;
+  a.setEffectiveTimeScale(speed).setEffectiveWeight(1).fadeIn(0.08).play();
+  if (rig.cur && rig.cur !== a) rig.cur.fadeOut(0.15);
+  rig.cur = a;
+  rig.lock = opts.lock === false ? null : a;
+  rig.keep = !!opts.keep;
+}
+
+function animateHero(dt) {
+  const rig = hero && hero.userData.rig;
+  if (!rig) return;
+  rig.mixer.update(dt);
+  if (rig.lock) return;
+  if (state === 'create' || !P) { crossTo(rig, 'Idle_A', 0.25); return; }
+  const moving = P.moving > 0.2;
+  const running = moving && P.moving > 0.5 && (keys.ShiftLeft || keys.ShiftRight);
+  crossTo(rig, moving ? (running ? 'Running_A' : 'Walking_A') : 'Idle_A', moving ? 0.15 : 0.25);
+}
+// ---------- world generation ----------
+const PROP_PLAN = ['campfire', 'campfire', 'campfire', 'corpse', 'corpse', 'corpse', 'corpse', 'corpse',
+                   'herb', 'herb', 'herb', 'herb', 'herb', 'grave', 'grave', 'grave', 'chest', 'chest'];
+function buildWorld() {
+  heart = findSpot(100, 116, 4);
+  keep.push({ x: heart.x, z: heart.z, r: 5 });
+  const hg = new THREE.Group();
+  hg.add(shadowed(mesh(new THREE.CylinderGeometry(1.6, 2, 0.8, 12), stoneMat, 0, 0.4, 0)));
+  hg.add(mesh(new THREE.SphereGeometry(0.7, 16, 12), heartMat, 0, 2.3, 0));
+  hg.position.set(heart.x, heightAt(heart.x, heart.z), heart.z);
+  scene.add(hg);
+  const hl = new THREE.PointLight(0x5cff9a, 2.2, 22, 2);
+  hl.position.set(heart.x, heightAt(heart.x, heart.z) + 2.5, heart.z);
+  scene.add(hl);
+
+  for (const ev of EVENTS) {
+    const s = findSpot(18, 120, 7);
+    if (!s) continue;
+    keep.push({ x: s.x, z: s.z, r: 7 });
+    const mats = buildBeacon(s, new THREE.Color().setHSL(Math.random(), 0.5, 0.6));
+    pois.push({ ev, x: s.x, z: s.z, used: false, mats });
+  }
+
+  for (const k of PROP_PLAN) {
+    const s = findSpot(14, 125, 1.5);
+    if (!s) continue;
+    keep.push({ x: s.x, z: s.z, r: 1.8 });
+    makeProp(k, s);
+  }
+
+  // Trunks collide, so they are placed one by one, then instanced in batches.
+  for (let n = 0; n < 560; n++) {
+    const s = findSpot(4, 140, 0.9);
+    if (!s) break;
+    trees.push({ x: s.x, z: s.z, r: 0.65 });
+    addTree(s.x, s.z, Math.random() < 0.4);
+  }
+  flushTrees();
+  scatterDecor();
+
+  for (let i = 0; i < 18; i++) {
+    const s = findSpot(8, 130, 0.8);
+    if (s) buildTrap(s);
+  }
+
+  for (const k of ['stalker', 'wolf', 'wraith', 'stalker', 'wolf', 'wraith', 'stalker', 'wolf']) {
+    const s = findSpot(30, 130, 1.2);
+    if (s) spawnCreature(k, s);
+  }
+}
+
+// ---------- log & modal ----------
+function log(msg, cls = '') {
+  logs.push({ msg, cls });
+  if (logs.length > 8) logs.shift();
+  $('log').replaceChildren(...logs.map(l => {
+    const el = document.createElement('div');
+    el.className = l.cls;
+    el.textContent = l.msg;
+    return el;
+  }));
+}
+function openModal(title, text, choices) {
+  state = 'modal';
+  for (const k in keys) keys[k] = false;
+  $('mTitle').textContent = title;
+  $('mText').textContent = text;
+  const box = $('mBtns');
+  box.innerHTML = '';
+  for (const c of choices) {
+    const b = document.createElement('button');
+    b.textContent = c.label;
+    b.onclick = () => { b.blur(); c.run(); };
+    box.appendChild(b);
+  }
+  $('modal').hidden = false;
+}
+function closeModal() {
+  $('modal').hidden = true;
+  state = 'play';
+}
+
+// ---------- d20 roll overlay ----------
+// The result is decided at once. The die animates, then onDone runs.
+// The world is paused (state 'rolling') until the overlay closes.
+const profBonus = () => 2 + Math.floor((P.level - 1) / 4);
+function roll({ label, ab, prof = false, bonus = 0, dc = null, dcLabel = 'DC', duration = 1.0, onDone }) {
+  const r = d(20);
+  const m = mod(P.abil[ab]) + (prof ? profBonus() : 0) + bonus;
+  const total = r + m;
+  const crit = r === 20, fumble = r === 1;
+  const ok = crit || (!fumble && (dc === null || total >= dc));
+  const res = { ok, crit, fumble, total, r };
+  const math = `d20 ${r} ${m >= 0 ? '+' : ''}${m} = ${total}${dc === null ? '' : ` vs ${dcLabel} ${dc}`}`;
+  const banner = crit ? 'CRITICAL!' : fumble ? 'FUMBLE' : ok ? 'SUCCESS' : 'FAILURE';
+  const cls = crit ? 'crit' : fumble ? 'fumble' : ok ? 'ok' : 'bad';
+
+  state = 'rolling';
+  const die = $('die'), num = $('dieNum'), ban = $('rollBanner');
+  $('rollLabel').textContent = label;
+  $('rollMath').textContent = '';
+  ban.textContent = '';
+  ban.className = '';
+  num.textContent = '';
+  $('rollOv').hidden = false;
+  die.setAttribute('class', 'tumble');
+  const spin = setInterval(() => { num.textContent = d(20); }, 55);
+
+  setTimeout(() => {
+    clearInterval(spin);
+    num.textContent = r;
+    die.setAttribute('class', crit ? 'land crit' : fumble ? 'land fumble' : 'land');
+    $('rollMath').textContent = math;
+    ban.textContent = banner;
+    ban.className = crit ? 'crit' : fumble ? 'fumble' : ok ? 'win' : 'lose';
+  }, duration * 800);
+
+  setTimeout(() => {
+    $('rollOv').hidden = true;
+    log(`${label}: ${math}. ${banner.toLowerCase()}`, cls);
+    state = 'play';
+    onDone(res);
+  }, duration * 1000 + 900);
+}
+
+// ---------- player stats, XP and upgrades ----------
+const playerAC = () => 10 + mod(P.abil.dex) + ARMOURS[P.look.armour].ac + (P.look.shield !== 'none' ? 1 : 0) + P.acBonus;
+function changeHp(n) {
+  P.hp = Math.min(P.maxHp, P.hp + n);
+  if (n < 0) { hurt = 1; heroAct('Hit_A', 1.3, { lock: false }); }
+}
+// Every award adds to total XP (which sets hero level) and to one track (which sets its rank).
+function gainXp(n, track = 'combat') {
+  const amt = n + (track === 'lore' ? P.loreXp : 0);
+  if (amt <= 0) return;
+  P.xp += amt;
+  P.track[track] += amt;
+  log(`+${amt} XP · ${TRACKS[track].name}`, 'ok');
+}
+const levelDue = () => levelFromXp(P.xp) > P.level && P.level < MAX_LEVEL;
+const pendingTrack = () => Object.keys(TRACKS).find(k => P.rank[k] < 6 && rankFromTrackXp(P.track[k]) > P.rank[k]) || null;
+
+function openLevelUp() {
+  const next = P.level + 1;
+  openModal(`Level ${next}`,
+    'Something in you hardens and sharpens. Choose one ability to raise by 1.\nHit points and proficiency rise on their own.',
+    ABILS.map(a => ({
+      label: `${ABIL_NAME[a]}   ${P.abil[a]} → ${Math.min(20, P.abil[a] + 1)}`,
+      run: () => {
+        P.abil[a] = Math.min(20, P.abil[a] + 1);
+        const gain = Math.floor(P.def.die / 2) + 1 + Math.max(0, mod(P.abil.con));
+        P.level = next;
+        P.maxHp += gain;
+        P.hp += gain;
+        log(`Level ${next}. +${gain} max HP.`, 'ok');
+        closeModal();
+      },
+    })));
+}
+function openUpgrade(track) {
+  const rank = P.rank[track] + 1;
+  P.rank[track] = rank;   // taken now, so the same rank cannot re-trigger
+  const offers = [...UPGRADES[track]].sort(() => Math.random() - 0.5).slice(0, 3);
+  openModal(`${TRACKS[track].name}, rank ${rank}`,
+    'Practice has taught you something lasting. Choose one upgrade.',
+    offers.map(u => ({
+      label: `${u.name}:  ${u.desc}`,
+      run: () => {
+        u.apply(P);
+        log(`${TRACKS[track].name} upgrade: ${u.name}.`, 'ok');
+        closeModal();
+      },
+    })));
+}
+
+// ---------- items ----------
+function addItem(k) {
+  P.inv[k] = (P.inv[k] || 0) + 1;
+  log(`Found: ${ITEMS[k].name}.`, 'ok');
+}
+function useHeal() {
+  const k = P.inv.potion ? 'potion' : P.inv.salve ? 'salve' : null;
+  if (!k) { log('You have nothing to drink or bind.', 'muted'); return; }
+  P.inv[k]--;
+  heroAct('Use_Item', 1.2);
+  const h = ITEMS[k].heal + P.healBonus;
+  changeHp(h);
+  log(`You use a ${ITEMS[k].name}. +${h} HP.`, 'ok');
+  gainXp(2, 'survival');
+}
+
+// ---------- events ----------
+function openEvent(ev) {
+  openModal(ev.title, ev.text, ev.choices.map(c => ({
+    label: `${c.label}   [${c.skill || ABIL_NAME[c.ab]} DC ${c.dc}]`,
+    run: () => resolveChoice(c),
+  })));
+}
+function resolveChoice(c) {
+  $('modal').hidden = true;
+  const ab = c.skill ? SKILL_ABIL[c.skill] : c.ab;
+  const tk = c.skill ? SKILL_TRACK[c.skill] : 'survival';
+  const prof = c.skill ? P.def.skills.includes(c.skill) : P.def.saves.includes(c.ab);
+  roll({
+    label: c.skill || `${ABIL_NAME[c.ab]} save`, ab, prof, bonus: P.bonus[tk], dc: c.dc, duration: 1.2,
+    onDone: r => {
+      const o = r.ok ? c.ok : c.bad;
+      applyOutcome(o, tk);
+      openModal(r.ok ? 'Success' : 'Failure', o.t, [{ label: 'Continue', run: closeModal }]);
+    },
+  });
+}
+function applyOutcome(o, track) {
+  if (o.hp) changeHp(o.hp);
+  if (o.xp) gainXp(o.xp, track);
+  if (o.atk) P.atk += o.atk;
+  if (o.dmg) P.dmg += o.dmg;
+  if (o.win) won = true;
+  log(o.t, o.hp < 0 ? 'bad' : 'ok');
+}
+function updatePOIs() {
+  for (const p of pois) {
+    if (p.used || Math.hypot(P.x - p.x, P.z - p.z) > 3.2) continue;
+    p.used = true;
+    p.mats.forEach(m => { m.opacity *= 0.25; });
+    log(`You come upon ${p.ev.title}.`, 'spooky');
+    openEvent(p.ev);
+    return;
+  }
+}
+
+// ---------- traps ----------
+function updateTraps() {
+  for (const t of traps) {
+    if (state !== 'play') return;
+    const dd = Math.hypot(P.x - t.x, P.z - t.z);
+    if (t.state === 'hidden' && dd < 1.6) {
+      t.state = 'checking';
+      roll({
+        label: 'Spot the ground (Perception)', ab: 'wis', prof: P.def.skills.includes('Perception'),
+        bonus: P.bonus.scout, dc: t.def.spot, duration: 0.9,
+        onDone: r => {
+          if (r.ok) {
+            t.state = 'revealed';
+            t.g.visible = true;
+            gainXp(10, 'scout');
+            log(`You notice a ${t.def.name} in the leaves and step around it.`, 'ok');
+          } else {
+            triggerTrap(t, 'You step onto a hidden trap!');
+          }
+        },
+      });
+    } else if (t.state === 'revealed' && dd < 0.7) {
+      triggerTrap(t, 'You blunder onto the marked plate.');
+    }
+  }
+}
+function triggerTrap(t, flavor) {
+  t.state = 'sprung';
+  t.ringMat.color.set(0x555555);
+  t.g.visible = true;
+  roll({
+    label: `${t.def.name}: ${ABIL_NAME[t.def.save]} save`, ab: t.def.save,
+    prof: P.def.saves.includes(t.def.save), dc: t.def.dc, duration: 0.9,
+    onDone: save => {
+      let dmg = dice(t.def.dice, t.def.die);
+      if (save.ok) dmg = Math.ceil(dmg / 2);
+      log(`${flavor} ${save.ok ? 'You half-dodge it.' : 'It catches you.'} ${dmg} damage.`, 'bad');
+      changeHp(-dmg);
+      if (!save.ok && t.def.stun) P.stun = t.def.stun;
+    },
+  });
+}
+function disarm(t) {
+  t.state = 'disarming';
+  roll({
+    label: `Disarm the ${t.def.name} (Dexterity)`, ab: 'dex', prof: P.def.skills.includes('Acrobatics'),
+    bonus: P.bonus.scout, dc: 14, duration: 1.0,
+    onDone: r => {
+      if (r.ok) {
+        t.state = 'sprung';
+        t.ringMat.color.set(0x555555);
+        gainXp(20, 'scout');
+        log('You lift the plate free.', 'ok');
+      } else {
+        triggerTrap(t, 'Your fingers slip!');
+      }
+    },
+  });
+}
+
+// ---------- creatures ----------
+function creatureAttack(c) {
+  const ac = playerAC();
+  const r = d(20);
+  const tot = r + c.def.atk;
+  const crit = r === 20;
+  if (crit || (r !== 1 && tot >= ac)) {
+    let dmg = dice(c.def.dmg[0], c.def.dmg[1]);
+    if (crit) dmg *= 2;
+    log(`${c.def.name} hits you (d20 ${r} + ${c.def.atk} = ${tot} vs AC ${ac}) for ${dmg}.`, 'bad');
+    changeHp(-dmg);
+  } else {
+    log(`${c.def.name} misses (d20 ${r} + ${c.def.atk} = ${tot} vs AC ${ac}).`, 'ok');
+  }
+}
+function updateCreatures(dt) {
+  for (const c of creatures) {
+    if (c.dead) continue;
+    const dx = P.x - c.x, dz = P.z - c.z, dd = Math.hypot(dx, dz);
+    if (c.state === 'wander') {
+      if (dd < 10 && !c.checked) {
+        c.checked = true;
+        roll({
+          label: `Sneak past the ${c.def.name} (Stealth)`, ab: 'dex', prof: P.def.skills.includes('Stealth'),
+          bonus: P.bonus.scout, dc: 12, duration: 0.9,
+          onDone: r => {
+            if (!r.ok) {
+              c.state = 'chase';
+              c.lost = 0;
+              log(`The ${c.def.name} turns toward you!`, 'bad');
+            } else {
+              gainXp(15, 'scout');
+              log(`The ${c.def.name} turns its head, then looks away.`, 'ok');
+            }
+          },
+        });
+        return; // the roll pauses the world; resume next frame
+      }
+      if (dd > 18) c.checked = false;
+      c.wt -= dt;
+      if (c.wt <= 0) { c.wt = 2 + Math.random() * 3; c.wa = Math.random() * Math.PI * 2; }
+      const sp = c.def.speed * 0.3 * dt;
+      c.x += Math.cos(c.wa) * sp;
+      c.z += Math.sin(c.wa) * sp;
+      if (Math.hypot(c.x - c.home.x, c.z - c.home.z) > 8) c.wa += Math.PI;
+      c.mesh.rotation.y = c.wa;
+    } else {
+      if (dd > 26) {
+        c.lost += dt;
+        if (c.lost > 5) {
+          c.state = 'wander';
+          c.checked = false;
+          c.lost = 0;
+          c.home = { x: c.x, z: c.z };
+          log(`The ${c.def.name} loses your scent and drifts off.`, 'spooky');
+        }
+      } else {
+        c.lost = 0;
+      }
+      if (dd > 1.3) {
+        const sp = c.def.speed * dt;
+        c.x += dx / dd * sp;
+        c.z += dz / dd * sp;
+      } else {
+        c.cool -= dt;
+        if (c.cool <= 0) { c.cool = 1.5; creatureAttack(c); }
+      }
+      c.mesh.rotation.y = Math.atan2(dx, dz);
+    }
+    c.mesh.position.set(c.x, heightAt(c.x, c.z) + c.def.fly, c.z);
+  }
+}
+function killCreature(c) {
+  c.dead = true;
+  scene.remove(c.mesh);
+  gainXp(c.def.xp, 'combat');
+  log(`The ${c.def.name} dissolves into the fog.`, 'ok');
+  if (P.killHeal) changeHp(P.killHeal);
+}
+function attack() {
+  if (P.cool > 0 || P.stun > 0) return;
+  P.cool = 0.7;
+  heroAct(attackClip(P.look.weapon), 1.6);
+  const w = WEAPONS[P.look.weapon];
+  const reach = w.reach || 2.6;
+  let best = null, bd = reach;
+  for (const c of creatures) {
+    if (c.dead) continue;
+    const dd = Math.hypot(c.x - P.x, c.z - P.z);
+    if (dd < bd) { bd = dd; best = c; }
+  }
+  if (!best) { log('Your blade cuts only air.', 'muted'); return; }
+  const ab = w.finesse ? 'dex' : P.def.primary;
+  roll({
+    label: `Strike the ${best.def.name} (${w.name})`, ab, prof: true, bonus: P.atk,
+    dc: best.def.ac, dcLabel: 'AC', duration: 0.6,
+    onDone: r => {
+      if (!r.ok) { log(`You miss the ${best.def.name}.`, 'bad'); return; }
+      let dmg = d(w.die) + mod(P.abil[ab]) + P.dmg;
+      if (r.crit) dmg += d(w.die);
+      dmg = Math.max(1, dmg);
+      best.hp -= dmg;
+      log(`You hit the ${best.def.name} for ${dmg}.`, 'ok');
+      gainXp(2, 'combat');
+      if (best.hp <= 0) killCreature(best);
+    },
+  });
+}
+
+// ---------- props (campfires, corpses, herbs, graves, chests) ----------
+function useProp(p) {
+  p.used = true;
+  heroAct('Interact', 1);
+  if (p.kind === 'campfire') {
+    roll({
+      label: 'Make camp (Survival)', ab: 'wis', dc: 10, duration: 1.1,
+      onDone: r => {
+        if (r.ok) {
+          const heal = Math.ceil((P.maxHp - P.hp) * P.restPct);
+          changeHp(heal);
+          P.stun = 0;
+          gainXp(10, 'survival');
+          log(`You sleep by the fire and wake restored. +${heal} HP.`, 'ok');
+        } else {
+          changeHp(2);
+          log('The fire gutters. Something stirs in the dark beyond the light.', 'spooky');
+          spawnCreature('stalker', { x: p.x + 9, z: p.z + 4 });
+        }
+      },
+    });
+  } else if (p.kind === 'corpse') {
+    roll({
+      label: 'Search the remains (Perception)', ab: 'wis', prof: P.def.skills.includes('Perception'),
+      bonus: P.bonus.trick, dc: 11, duration: 1.0,
+      onDone: r => {
+        if (!r.ok) { log('Only flies, and a cold pocket watch.', 'muted'); return; }
+        gainXp(10, 'trick');
+        const x = Math.random();
+        if (x < 0.6) addItem('salve');
+        else if (x < 0.9) addItem('potion');
+        else { P.acBonus += 1; log('A ward charm, warm to the touch. Your armour feels thicker.', 'ok'); }
+        if (P.scavenge && Math.random() < 0.5) addItem('salve');
+      },
+    });
+  } else if (p.kind === 'herb') {
+    roll({
+      label: 'Gather herbs (Survival)', ab: 'wis', bonus: P.bonus.survival, dc: 11, duration: 1.0,
+      onDone: r => {
+        if (r.ok || P.forage) { addItem('salve'); gainXp(15, 'survival'); }
+        else log('You crush the stems and get nothing useful.', 'bad');
+      },
+    });
+  } else if (p.kind === 'grave') {
+    const lore = pick(GRAVE_LORE);
+    roll({
+      label: 'Read the inscription (Religion)', ab: 'int', prof: P.def.skills.includes('Religion'),
+      bonus: P.bonus.lore, dc: 10, duration: 1.0,
+      onDone: r => {
+        if (r.ok) gainXp(25, 'lore');
+        openModal('Inscription', `${lore}\n\n${r.ok ? 'You understand what it means.' : 'The letters blur before you can make them out.'}`,
+          [{ label: 'Continue', run: closeModal }]);
+      },
+    });
+  } else if (p.kind === 'chest') {
+    roll({
+      label: 'Pick the lock (Dexterity)', ab: 'dex', prof: P.def.primary === 'dex', bonus: P.bonus.trick,
+      dc: 13, duration: 1.1,
+      onDone: r => {
+        if (!r.ok) { log('The pick snaps in the lock. The chest stays shut.', 'bad'); return; }
+        if (p.lid) p.lid.rotation.x = -1.9;
+        gainXp(25, 'trick');
+        addItem('potion');
+        if (Math.random() < 0.5) { P.dmg += 1; log('Inside: a blessed whetstone. Your blade bites deeper now.', 'ok'); }
+        else { P.acBonus += 1; log('Inside: a ward charm. Your armour feels thicker.', 'ok'); }
+      },
+    });
+  }
+}
+
+// ---------- interaction ----------
+function findTarget() {
+  let trap = null, bd = 2.2;
+  for (const t of traps) {
+    if (t.state !== 'revealed') continue;
+    const dd = Math.hypot(t.x - P.x, t.z - P.z);
+    if (dd < bd) { bd = dd; trap = t; }
+  }
+  if (trap) return { text: `[E] Disarm the ${trap.def.name} (Dexterity)`, act: () => disarm(trap) };
+  if (heart && Math.hypot(P.x - heart.x, P.z - heart.z) < 4.5) {
+    return { text: '[E] Approach the Hollow King', act: () => openEvent(HEART_EV) };
+  }
+  let prop = null;
+  bd = 2.4;
+  for (const p of PROPS) {
+    if (p.used) continue;
+    const dd = Math.hypot(p.x - P.x, p.z - P.z);
+    if (dd < bd) { bd = dd; prop = p; }
+  }
+  if (prop) return { text: PROP_TEXT[prop.kind], act: () => useProp(prop) };
+  return null;
+}
+function interact() {
+  const t = findTarget();
+  if (t) t.act();
+  else log('Nothing here to touch.', 'muted');
+}
+
+// ---------- player movement ----------
+function collide(x, z) {
+  for (const t of trees) {
+    const dx = x - t.x, dz = z - t.z, md = t.r + 0.4;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < md * md) {
+      const dd = Math.sqrt(d2) || 1e-3;
+      x = t.x + dx / dd * md;
+      z = t.z + dz / dd * md;
+    }
+  }
+  return [x, z];
+}
+function movePlayer(dt) {
+  let ix = 0, iz = 0;
+  if (keys.KeyW || keys.ArrowUp) iz -= 1;
+  if (keys.KeyS || keys.ArrowDown) iz += 1;
+  if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+  if (keys.KeyD || keys.ArrowRight) ix += 1;
+  const walking = (ix || iz) && P.stun <= 0;
+  P.moving += ((walking ? 1 : 0) - P.moving) * Math.min(1, dt * 10);
+  if (walking) {
+    const len = Math.hypot(ix, iz);
+    ix /= len; iz /= len;
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);   // camera forward on the ground
+    const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);    // camera right on the ground
+    const wx = ix * rx + (-iz) * fx;
+    const wz = ix * rz + (-iz) * fz;
+    const run = (keys.ShiftLeft || keys.ShiftRight ? 6.2 : 4.2) + P.runBoost;
+    const [nx, nz] = collide(P.x + wx * run * dt, P.z + wz * run * dt);
+    P.x = Math.max(-138, Math.min(138, nx));
+    P.z = Math.max(-138, Math.min(138, nz));
+    let da = Math.atan2(wx, wz) - P.yaw;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    P.yaw += da * Math.min(1, dt * 10);
+  }
+  P.y = heightAt(P.x, P.z);
+}
+
+// ---------- end states ----------
+function gameOver() {
+  state = 'dead';
+  heroAct('Death_A', 1, { keep: true });
+  openModal('You are lost', `The forest keeps ${P.name}. Somewhere in the fog, a lantern goes out.`,
+    [{ label: 'Start over', run: () => location.reload() }]);
+}
+function victory() {
+  state = 'won';
+  openModal('The Hollow Wood Is Quiet',
+    `The lantern goes dark. The trees stop whispering, and the path home opens behind you.\n\n${P.name}, ${P.race} ${P.cls}, reached level ${P.level} with ${P.xp} XP.`,
+    [{ label: 'Start a new hero', run: () => location.reload() }]);
+}
+function whispers(dt) {
+  whisperT -= dt;
+  if (whisperT <= 0) {
+    whisperT = 25 + Math.random() * 30;
+    log(pick(WHISPERS), 'spooky');
+  }
+}
+
+// ---------- main logic tick ----------
+function tick(dt) {
+  if (state !== 'play') return;
+  if (P.hp <= 0) return gameOver();
+  if (won) return victory();
+  if (levelDue()) return openLevelUp();
+  const tk = pendingTrack();
+  if (tk) return openUpgrade(tk);
+  P.stun = Math.max(0, P.stun - dt);
+  P.cool = Math.max(0, P.cool - dt);
+  movePlayer(dt);
+  updateTraps();
+  if (state !== 'play') return;
+  updateCreatures(dt);
+  if (state !== 'play') return;
+  whispers(dt);
+  updatePOIs();
+}
+
+// ---------- HUD ----------
+function updateHUD() {
+  if (!P) return;
+  $('hName').textContent = P.name;
+  $('hSub').textContent = `${P.race} ${P.cls} · Level ${P.level} · ${WEAPONS[P.look.weapon].name}`;
+  $('hHp').style.width = `${Math.max(0, P.hp) / P.maxHp * 100}%`;
+  $('hLine').textContent = `HP ${Math.max(0, P.hp)}/${P.maxHp} · AC ${playerAC()} · Prof +${profBonus()}${P.stun > 0 ? ' · Stunned' : ''}`;
+  $('hAbil').textContent = ABILS.map(a => `${a.toUpperCase()} ${P.abil[a]}`).join('  ');
+  const next = LEVEL_XP[P.level];
+  $('hXp').textContent = next ? `XP ${P.xp} / ${next} for level ${P.level + 1}` : `XP ${P.xp} (max level)`;
+  $('hInv').textContent = `Draughts ${P.inv.potion} · Poultices ${P.inv.salve} · Edge +${P.dmg} · Ward +${P.acBonus}`;
+  $('hTracks').textContent = Object.keys(TRACKS).map(k => `${TRACKS[k].name} ${P.rank[k]}`).join(' · ');
+  const tg = state === 'play' ? findTarget() : null;
+  $('prompt').hidden = !tg;
+  if (tg) $('prompt').textContent = tg.text;
+}
+// ---------- hero creation ----------
+function makeHero() {
+  const def = CLASSES[C.cls];
+  const abil = {};
+  for (const a of ABILS) abil[a] = C.base[a] + (RACES[C.race].bonus[a] || 0);
+  const hp = def.die + mod(abil.con);
+  return {
+    name: C.name, race: C.race, cls: C.cls, def, abil, look: { ...C.look },
+    level: 1, xp: 0, hp, maxHp: hp, atk: 0, dmg: 0, acBonus: 0,
+    inv: { potion: 0, salve: 0 }, stun: 0, cool: 0,
+    track: { combat: 0, scout: 0, survival: 0, lore: 0, trick: 0 },
+    rank: { combat: 1, scout: 1, survival: 1, lore: 1, trick: 1 },
+    bonus: { combat: 0, scout: 0, survival: 0, lore: 0, trick: 0 },
+    loreXp: 0, killHeal: 0, healBonus: 0, forage: false, restPct: 0.5, scavenge: false, runBoost: 0,
+    x: 0, y: 0, z: 0, yaw: 0, moving: 0,
+  };
+}
+function refreshCreate() {
+  const used = ABILS.reduce((s, a) => s + COST[C.base[a]], 0);
+  $('cPts').textContent = POINTS - used;
+  $('cBlurb').textContent = `${CLASSES[C.cls].blurb} Hit die d${CLASSES[C.cls].die}.`;
+  const st = $('stats');
+  st.innerHTML = '';
+  for (const a of ABILS) {
+    const fin = C.base[a] + (RACES[C.race].bonus[a] || 0);
+    const row = document.createElement('div');
+    row.className = 'statrow';
+    row.innerHTML = `<span class="lab">${ABIL_NAME[a]}</span>` +
+      `<button data-a="${a}" data-d="-1">−</button><span class="n">${C.base[a]}</span><button data-a="${a}" data-d="1">+</button>` +
+      `<span class="muted">→ ${fin} (${mod(fin) >= 0 ? '+' : ''}${mod(fin)})</span>`;
+    st.appendChild(row);
+  }
+  st.querySelectorAll('button').forEach(b => { b.onclick = () => adjustStat(b.dataset.a, Number(b.dataset.d)); });
+}
+function adjustStat(a, dd) {
+  const cur = C.base[a], next = cur + dd;
+  if (next < 8 || next > 15) return;
+  const used = ABILS.reduce((s, k) => s + COST[C.base[k]], 0);
+  if (used - COST[cur] + COST[next] > POINTS) return;
+  C.base[a] = next;
+  refreshCreate();
+}
+function buildLookUI() {
+  const wrap = $('lookOpts');
+  wrap.innerHTML = '';
+  for (const [key, label, opts] of LOOK_FIELDS) {
+    const lab = document.createElement('label');
+    lab.textContent = label;
+    const sel = document.createElement('select');
+    for (const [v, name] of Object.entries(opts)) {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = name;
+      sel.appendChild(o);
+    }
+    sel.value = C.look[key];
+    sel.onchange = () => { C.look[key] = sel.value; if (assetsReady) buildHero(); };
+    lab.appendChild(sel);
+    wrap.appendChild(lab);
+  }
+}
+function startGame() {
+  P = makeHero();
+  $('create').hidden = true;
+  $('hud').hidden = false;
+  $('log').hidden = false;
+  $('hint').hidden = false;
+  buildWorld();
+  state = 'play';
+  log(`${P.name} the ${P.race} ${P.cls} steps between the trees. They close behind you.`, 'spooky');
+}
+
+// ---------- input ----------
+addEventListener('keydown', e => {
+  if (state !== 'play') return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) attack(); return; }
+  if (e.code === 'KeyE') { if (!e.repeat) interact(); return; }
+  if (e.code === 'KeyQ') { if (!e.repeat) useHeal(); return; }
+  keys[e.code] = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+renderer.domElement.addEventListener('pointerdown', e => { if (e.button === 0 || e.button === 2) dragging = true; });
+addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointermove', e => {
+  if (!dragging) return;
+  camYaw -= e.movementX * 0.006;
+  camPitch = Math.min(1.25, Math.max(0.12, camPitch + e.movementY * 0.004));
+});
+addEventListener('wheel', e => { camDist = Math.min(12, Math.max(3, camDist + e.deltaY * 0.005)); }, { passive: true });
+
+// ---------- creation UI wiring ----------
+for (const r of Object.keys(RACES)) $('cRace').insertAdjacentHTML('beforeend', `<option>${r}</option>`);
+for (const c of Object.keys(CLASSES)) $('cClass').insertAdjacentHTML('beforeend', `<option>${c}</option>`);
+$('cRace').value = C.race;
+$('cClass').value = C.cls;
+$('cName').oninput = e => { C.name = e.target.value.trim() || 'Wren'; };
+$('cRace').onchange = e => { C.race = e.target.value; if (assetsReady) buildHero(); refreshCreate(); };
+$('cClass').onchange = e => {
+  C.cls = e.target.value;
+  C.base = { ...CLASSES[C.cls].preset };
+  C.look = { ...C.look, ...CLASSES[C.cls].look };
+  buildLookUI();
+  if (assetsReady) buildHero();
+  refreshCreate();
+};
+$('cGo').onclick = startGame;
+
+// ---------- camera: smoothed follow, pulled in when a trunk stands between hero and lens ----------
+let camPos = null;
+const camLook = new THREE.Vector3();
+function camOcclusion(tx, ty, tz, dx, dy, dz, dist) {
+  for (let s = 0.8; s < dist; s += 0.35) {
+    const x = tx + dx * s, z = tz + dz * s;
+    for (const t of trees) {
+      if ((x - t.x) ** 2 + (z - t.z) ** 2 < (t.r + 0.25) ** 2) return Math.max(1.4, s - 0.4);
+    }
+  }
+  return dist;
+}
+function followCamera(dt) {
+  const cp = Math.cos(camPitch);
+  const tx = P.x, ty = P.y + 1.5, tz = P.z;
+  const dx = Math.sin(camYaw) * cp, dy = Math.sin(camPitch), dz = Math.cos(camYaw) * cp;
+  const dist = camOcclusion(tx, ty, tz, dx, dy, dz, camDist);
+  const want = new THREE.Vector3(tx + dx * dist, ty + dy * dist, tz + dz * dist);
+  if (!camPos) { camPos = want.clone(); camLook.set(tx, ty, tz); }
+  const k = 1 - Math.exp(-dt * 12);
+  camPos.lerp(want, k);
+  camLook.lerp(new THREE.Vector3(tx, ty, tz), k);
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+  // moon shadow frustum travels with the hero
+  moon.position.set(tx - 40, 80, tz + 30);
+  moon.target.position.set(tx, 0, tz);
+}
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  if (!hero) { renderer.render(scene, camera); return; }   // art still loading
+  if (state === 'create') {
+    camPos = null;
+    hero.position.set(0, 0, 0);
+    hero.rotation.y = Math.sin(t * 0.4) * 0.6;
+    camera.position.set(0, 1.9, 4.6);
+    camera.lookAt(-0.9, 1.25, 0);
+    moon.position.set(-40, 80, 30);
+    moon.target.position.set(0, 0, 0);
+  } else {
+    tick(dt);
+    hero.position.set(P.x, P.y, P.z);
+    hero.rotation.y = P.yaw;
+    followCamera(dt);
+  }
+  animateHero(dt);
+  lantern.intensity = 1.3 + Math.sin(t * 19) * 0.07 + Math.sin(t * 5.3) * 0.12;
+  for (const p of PROPS) {
+    if (!p.flame) continue;
+    p.flame.scale.set(1 + Math.sin(t * 13 + p.x) * 0.06, 1 + Math.random() * 0.12, 1 + Math.sin(t * 11 + p.z) * 0.06);
+    p.flameIn.scale.set(1 + Math.sin(t * 17 + p.z) * 0.1, 1 + Math.random() * 0.2, 1 + Math.sin(t * 15 + p.x) * 0.1);
+  }
+  const ea = emberGeo.attributes.position;
+  for (let i = 0; i < EMBERS; i++) {
+    let y = ea.getY(i) - dt * 0.4;
+    if (y < 0) y = 14;
+    ea.setY(i, y);
+  }
+  ea.needsUpdate = true;
+  embers.position.set(P ? P.x : 0, 0, P ? P.z : 0);
+  fireflies.position.set(P ? P.x : 0, 0, P ? P.z : 0);
+  updateFireflies(t);
+  updateSparks(dt);
+  hurt = Math.max(0, hurt - dt * 1.2);
+  $('hurt').style.opacity = hurt * 0.9;
+  updateHUD();
+  renderer.render(scene, camera);
+}
+
+// ---------- init ----------
+let assetsReady = false;
+buildLookUI();
+refreshCreate();
+frame();
+loadAssets().then(() => {
+  assetsReady = true;
+  buildHero();
+  refreshCreate();
+  $('loadMsg').hidden = true;
+  $('cGo').disabled = false;
+  $('cGo').onclick = startGame;
+}).catch(err => {
+  console.error(err);
+  $('loadMsg').textContent = 'Could not load the art. Serve this folder over http (GitHub Pages, or python3 -m http.server) and reload.';
+});
+</script>
+</body>
+</html>
